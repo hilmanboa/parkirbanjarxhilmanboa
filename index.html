@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101d32"><meta name="description" content="PARKIR BANJAR — sistem pencatatan barang titipan dan tertinggal."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>PARKIR BANJAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="authLoading" class="auth-loading" role="status" aria-live="polite"><div class="auth-loading-card"><div class="brand-mark">PB</div><b>Memeriksa sesi login...</b><small>Mohon tunggu sebentar</small><span class="loading-spinner"></span></div></div>
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">PB</div><p class="eyebrow">LOST & FOUND MANAGEMENT</p>
+      <h1>PARKIR <span>BANJAR</span></h1><p class="muted">Sistem pencatatan barang titipan & tertinggal.</p>
+      <form id="loginForm" class="stack">
+        <label>Username petugas<input id="username" type="text" placeholder="Contoh: hilman" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Password<input id="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required></label>
+        <button class="btn primary full" type="submit">Masuk ke aplikasi <span>→</span></button>
+        <p id="loginError" class="form-error"></p>
+      </form>
+      <p class="tiny muted">Akses hanya untuk akun petugas yang terdaftar.</p>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><div class="brand-mark small">PB</div><div><b>PARKIR BANJAR</b><small>OPERASIONAL</small></div></div>
+      <nav>
+        <button class="nav-link active" data-page="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-link" data-page="items"><span>▤</span> Data Barang <i id="navCount">0</i></button>
+        <button class="nav-link" data-page="activity"><span>◷</span> Riwayat Aktivitas</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="user-mini"><div class="avatar" id="userInitial">P</div><div><b id="sideUser">Petugas</b><small id="sideRole">Petugas</small></div></div><button id="logoutBtn" class="logout">↪ Keluar</button></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><p class="eyebrow" id="todayLabel">OPERASIONAL</p><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><span class="live-dot"></span><span class="muted small-text">Data tersinkron</span><button id="installAppBtn" class="install-app-btn" type="button" hidden>⇩ <span>Pasang App</span></button><button id="topAddBtn" class="btn primary">＋ <span class="desktop-only">Catat Barang</span></button><button id="mobileLogoutBtn" class="mobile-logout" type="button" aria-label="Keluar dari akun">↪ Keluar</button></div></header>
+
+      <section id="dashboardPage" class="page">
+        <div class="welcome-row"><div><h3>Ringkasan barang</h3><p class="muted">Pantau barang titipan dan barang tertinggal di area parkir.</p></div><span class="date-chip" id="dateChip"></span></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-icon blue">▣</div><p>Total barang</p><strong id="statTotal">0</strong><small>Semua catatan</small></article>
+          <article class="stat-card"><div class="stat-icon amber">◷</div><p>Belum diambil</p><strong id="statPending">0</strong><small>Masih tersimpan</small></article>
+          <article class="stat-card"><div class="stat-icon green">✓</div><p>Sudah diserahkan</p><strong id="statReturned">0</strong><small>Selesai</small></article>
+          <article class="stat-card"><div class="stat-icon violet">＋</div><p>Dicatat hari ini</p><strong id="statToday">0</strong><small>Barang masuk</small></article>
+        </div>
+        <div class="section-head"><div><h3>Aktivitas terbaru</h3><p class="muted">Catatan barang yang terakhir diperbarui.</p></div><button class="text-btn" data-goto="items">Lihat semua →</button></div>
+        <div class="panel table-panel"><div id="recentList" class="recent-list"><div class="empty-state">Belum ada data barang.</div></div></div>
+      </section>
+
+      <section id="itemsPage" class="page hidden">
+        <div class="section-head items-head"><div><h3>Data barang</h3><p class="muted">Kelola barang titipan dan barang tertinggal.</p></div><button id="addBtn" class="btn primary">＋ Catat Barang</button></div>
+        <div class="filters panel">
+          <div class="searchbox"><span>⌕</span><input id="searchInput" placeholder="Cari nama barang, kode, ciri-ciri..."></div>
+          <select id="typeFilter"><option value="">Semua jenis</option><option value="Titipan">Barang titipan</option><option value="Tertinggal">Barang tertinggal</option></select>
+          <select id="categoryFilter"><option value="">Semua kategori</option><option>Helm</option><option>Tas</option><option>Koper</option><option>Kunci</option><option>Dompet</option><option>HP</option><option>Dokumen</option><option>Lainnya</option></select>
+          <select id="statusFilter"><option value="">Semua status</option><option value="Disimpan">Belum diambil</option><option value="Diambil">Sudah diambil</option></select>
+          <button id="exportBtn" class="btn secondary">↓ <span class="desktop-only">Export CSV</span></button>
+        </div>
+        <div class="panel table-panel">
+          <div class="table-wrap"><table><thead><tr><th>BARANG</th><th>JENIS / KATEGORI</th><th>TANGGAL MASUK</th><th>PETUGAS</th><th>STATUS</th><th></th></tr></thead><tbody id="itemsBody"><tr><td colspan="6" class="empty-state">Memuat data...</td></tr></tbody></table></div>
+          <div id="emptyItems" class="empty-state hidden">Tidak ada barang yang cocok dengan pencarian.</div>
+        </div>
+      </section>
+      <section id="activityPage" class="page hidden">
+        <div class="section-head"><div><h3>Riwayat aktivitas</h3><p class="muted">Catatan tindakan seluruh Admin secara real-time.</p></div></div>
+        <div class="panel table-panel"><div id="activityList" class="recent-list"><div class="empty-state">Memuat riwayat...</div></div></div>
+      </section>
+      <footer>© <span id="year"></span> PARKIR BANJAR <span>•</span> Sistem pencatatan internal <span>•</span> sipaling IT <strong>HILMAN BOA</strong></footer>
+    </main>
+  </div>
+
+  <dialog id="itemDialog" class="dialog">
+    <form id="itemForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">FORMULIR BARANG</p><h3 id="itemDialogTitle">Catat barang baru</h3></div><button type="button" class="icon-btn" data-close="itemDialog">×</button></div>
+      <div class="form-grid">
+        <label>Jenis pencatatan<select id="itemType" required><option value="Tertinggal">Barang tertinggal</option><option value="Titipan">Barang titipan</option></select></label>
+        <label>Kategori barang<select id="itemCategory" required><option value="">Pilih kategori</option><option>Helm</option><option>Tas</option><option>Koper</option><option>Kunci</option><option>Dompet</option><option>HP</option><option>Dokumen</option><option>Lainnya</option></select></label>
+        <label class="span-2">Nama barang / identitas singkat<input id="itemName" maxlength="100" placeholder="Contoh: Helm hitam INK" required></label>
+        <label>Lokasi ditemukan / dititipkan<input id="itemLocation" maxlength="100" placeholder="Contoh: Area parkir motor"></label>
+        <label>Warna / ciri-ciri<input id="itemDescription" maxlength="250" placeholder="Contoh: Ada stiker merah di belakang"></label>
+        <label class="span-2">Keterangan tambahan<textarea id="itemNotes" rows="2" maxlength="500" placeholder="Kondisi barang, kelengkapan, atau informasi lain..."></textarea></label>
+        <label class="span-2 photo-field">Foto barang <span class="optional">(wajib saat pencatatan baru)</span><input id="itemPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"><span class="tiny muted">Ambil foto langsung atau pilih dari galeri. Maksimal 8 MB.</span><div id="itemPhotoPreview" class="photo-preview hidden"></div></label>
+      </div>
+      <div class="dialog-actions"><button type="button" class="btn secondary" data-close="itemDialog">Batal</button><button class="btn primary" id="saveItemBtn" type="submit">Simpan barang</button></div>
+      <p id="itemError" class="form-error"></p>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog" class="dialog">
+    <div class="dialog-head"><div><p class="eyebrow">DETAIL PENCATATAN</p><h3 id="detailTitle">Detail barang</h3></div><button class="icon-btn" data-close="detailDialog">×</button></div>
+    <div id="detailContent"></div><div class="dialog-actions" id="detailActions"></div>
+  </dialog>
+
+  <dialog id="handoverDialog" class="dialog compact-dialog">
+    <form id="handoverForm" method="dialog"><div class="dialog-head"><div><p class="eyebrow">KONFIRMASI PENYERAHAN</p><h3>Barang diambil</h3></div><button type="button" class="icon-btn" data-close="handoverDialog">×</button></div>
+      <p class="muted" id="handoverItemName"></p>
+      <label>Nama orang yang mengambil<input id="receiverName" maxlength="100" placeholder="Nama penerima" required></label>
+      <label>Catatan penyerahan <span class="optional">(opsional)</span><textarea id="handoverNotes" rows="2" maxlength="300" placeholder="Contoh: Identitas telah dicocokkan"></textarea></label>
+      <label class="photo-field">Foto bukti pengambilan <span class="required-mark">(wajib)</span><input id="handoverPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required><span class="tiny muted">Foto barang saat diserahkan kepada penerima. Maksimal 8 MB.</span><div id="handoverPhotoPreview" class="photo-preview hidden"></div></label>
+      <div class="dialog-actions"><button type="button" class="btn secondary" data-close="handoverDialog">Batal</button><button type="submit" class="btn primary">Konfirmasi diambil</button></div><p id="handoverError" class="form-error"></p>
+    </form>
+  </dialog>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="app.js?v=5.4"></script>
+</body></html>
