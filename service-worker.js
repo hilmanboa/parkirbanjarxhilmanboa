@@ -1,4 +1,30 @@
-const CACHE_NAME = "parkir-banjar-v54";
+// Firebase Cloud Messaging background handler. This shares the PWA service worker scope.
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
+firebase.initializeApp({
+  apiKey: "AIzaSyA6lHgx-qD7cPqCJhh2l2_DG56dtPo_Gvw",
+  authDomain: "parkir-banjar.firebaseapp.com",
+  projectId: "parkir-banjar",
+  storageBucket: "parkir-banjar.firebasestorage.app",
+  messagingSenderId: "520633986926",
+  appId: "1:520633986926:web:f1c02dff847f8e549d1b7f"
+});
+const fcmMessaging = firebase.messaging();
+fcmMessaging.onBackgroundMessage(payload => {
+  const title = payload.notification?.title || "PARKIR BANJAR";
+  const options = { body:payload.notification?.body || "Ada pembaruan data barang.", icon:"./icons/icon-192.png", badge:"./icons/icon-192.png", data:{ url:payload.fcmOptions?.link || payload.data?.url || "./" } };
+  self.registration.showNotification(title, options);
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "./", self.location.origin).href;
+  event.waitUntil(clients.matchAll({ type:"window", includeUncontrolled:true }).then(list => {
+    for (const client of list) if (client.url.startsWith(self.location.origin) && "focus" in client) { client.navigate(target); return client.focus(); }
+    return clients.openWindow(target);
+  }));
+});
+
+const CACHE_NAME = "parkir-banjar-v56";
 const APP_SHELL = [
   "./", "./index.html", "./style.css", "./app.js",
   "./firebase-config.js", "./cloudinary-config.js", "./manifest.webmanifest",

@@ -1,12 +1,17 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, addDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { cloudinaryConfig } from "./cloudinary-config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const PUSH_WORKER_URL = "https://parkir-banjar-notification.hilmanboa02.workers.dev";
+// Ganti dengan Web Push certificate key dari Firebase Console > Project settings > Cloud Messaging.
+const FCM_VAPID_PUBLIC_KEY = "BOuLF25TLaaO5Gpkpd8MMd4SbGyQtcDtzsiZBuQNZbTv54kWGcRQ6RvaVKOFxmsUq-0qE4a9obnxCIQBhiWvwwo";
+let messaging = null, messagingReady = false;
 const $ = id => document.getElementById(id);
 let currentUser = null, profile = null, records = [], activities = [];
 let stopItems = null, stopActivities = null, editingId = null, editingPhotoUrl = "", activeHandoverId = null, toastTimer = null;
@@ -98,6 +103,42 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(err => console.warn("Service worker:", err)));
 }
 
+async function getMessagingInstance() {
+  if (messagingReady) return messaging;
+  messagingReady = true;
+  try { if (await isSupported()) messaging = getMessaging(app); }
+  catch (err) { console.warn("Firebase Messaging tidak didukung:", err); }
+  return messaging;
+}
+async function registerPushToken() {
+  if (!currentUser || !("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("Browser ini belum mendukung notifikasi web.");
+  if (!FCM_VAPID_PUBLIC_KEY || FCM_VAPID_PUBLIC_KEY.includes("PASTE_")) throw new Error("VAPID public key Firebase belum dipasang. Ambil dari Firebase Console > Project settings > Cloud Messaging.");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Izin notifikasi belum diberikan. Aktifkan izin notifikasi untuk situs ini di pengaturan browser.");
+  const swReg = await navigator.serviceWorker.register("./service-worker.js");
+  const m = await getMessagingInstance();
+  if (!m) throw new Error("Firebase Messaging tidak tersedia di browser ini.");
+  const token = await getToken(m, { vapidKey:FCM_VAPID_PUBLIC_KEY, serviceWorkerRegistration:swReg });
+  if (!token) throw new Error("Token notifikasi belum berhasil dibuat.");
+  const idToken = await currentUser.getIdToken();
+  const response = await fetch(`${PUSH_WORKER_URL}/register`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${idToken}` }, body:JSON.stringify({ token }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Pendaftaran notifikasi gagal (HTTP ${response.status}).`);
+  toast("Notifikasi berhasil diaktifkan di perangkat ini.");
+  return true;
+}
+async function notifyAll(title, body, url = "./") {
+  try {
+    if (!currentUser) return;
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch(`${PUSH_WORKER_URL}/notify`, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${idToken}` }, body:JSON.stringify({ title, body, url }) });
+    if (!response.ok) console.warn("Notifikasi tidak terkirim:", await response.text());
+  } catch (err) { console.warn("Notifikasi dilewati:", err); }
+}
+async function listenForegroundMessages() {
+  const m = await getMessagingInstance();
+  if (m) onMessage(m, payload => toast(payload.notification?.body || "Ada pembaruan PARKIR BANJAR."));
+}
 function setBusy(btn, busy, label = "Menyimpan...") { if (!btn) return; btn.disabled = busy; btn.dataset.old ??= btn.textContent; btn.textContent = busy ? label : btn.dataset.old; }
 function openDialog(id) { $(id).showModal(); }
 function closeDialog(id) { $(id).close(); }
@@ -116,6 +157,7 @@ $("loginForm").addEventListener("submit", async e => {
   finally { setBusy(btn, false); }
 });
 $("logoutBtn").addEventListener("click", () => signOut(auth));
+$("enableNotificationsBtn")?.addEventListener("click", async () => { const b = $("enableNotificationsBtn"); setBusy(b, true, "Mengaktifkan..."); try { await registerPushToken(); } catch (err) { toast(err.message || "Gagal mengaktifkan notifikasi."); } finally { setBusy(b, false); } });
 $("mobileLogoutBtn").addEventListener("click", async () => {
   const button = $("mobileLogoutBtn"); button.disabled = true; button.textContent = "Keluar...";
   try { await signOut(auth); } finally { button.disabled = false; button.textContent = "↪ Keluar"; }
@@ -155,7 +197,7 @@ onAuthStateChanged(auth, async user => {
     $("sideUser").textContent = name;
     $("sideRole").textContent = "Administrator";
     $("userInitial").textContent = name.charAt(0).toUpperCase();
-    subscribeRecords(); subscribeActivities();
+    subscribeRecords(); subscribeActivities(); listenForegroundMessages();
   } catch (err) {
     console.error(err);
     toast("Gagal memuat profil. Periksa Firestore Rules dan konfigurasi Firebase.");
@@ -242,6 +284,7 @@ $("itemForm").addEventListener("submit", async e => {
       const item = { ...data, ...photoData, code:makeCode(), status:"Disimpan", createdAt:serverTimestamp(), updatedAt:serverTimestamp(), officerUid:currentUser.uid, officerName:displayName(), receiverName:"", handoverAt:null, createdBy:currentUser.uid };
       const ref = await addDoc(collection(db, "items"), item);
       await logActivity("BARANG_MASUK", item, "Catatan barang baru dibuat");
+      await notifyAll("Barang baru dicatat", `${item.name} · ${item.code}`);
     }
     closeDialog("itemDialog"); toast(editingId ? "Data barang diperbarui." : "Barang berhasil dicatat.");
   } catch (err) { console.error(err); $("itemError").textContent = err.message || "Gagal menyimpan data."; }
@@ -288,6 +331,7 @@ $("handoverForm").addEventListener("submit", async e => {
     const handoverPhoto = await uploadPhoto(handoverFile, "parkir-banjar/bukti-pengambilan");
     await updateDoc(doc(db, "items", activeHandoverId), { status:"Diambil", receiverName, handoverNotes, handoverPhotoUrl:handoverPhoto.url, handoverPhotoPublicId:handoverPhoto.publicId, handoverAt:serverTimestamp(), handedOverBy:currentUser.uid, handedOverByName:displayName(), updatedAt:serverTimestamp() });
     await logActivity("SERAH_TERIMA", r, `Diserahkan kepada ${receiverName}`);
+    await notifyAll("Barang telah diserahkan", `${r?.name || "Barang"} diserahkan kepada ${receiverName}.`);
     closeDialog("handoverDialog"); toast("Penyerahan barang berhasil dicatat.");
   } catch (err) { console.error(err); $("handoverError").textContent = err.message || "Gagal memperbarui status."; }
   finally { setBusy(btn, false); }
