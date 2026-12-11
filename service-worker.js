@@ -12,7 +12,7 @@ firebase.initializeApp({
 const fcmMessaging = firebase.messaging();
 fcmMessaging.onBackgroundMessage(payload => {
   const title = payload.notification?.title || "PARKIR BANJAR";
-  const options = { body:payload.notification?.body || "Ada pembaruan data barang.", icon:"./icons/icon-192.png", badge:"./icons/icon-192.png", data:{ url:payload.fcmOptions?.link || payload.data?.url || "./" } };
+  const options = { body:payload.notification?.body || "Ada pembaruan data barang.", icon:"./icon-192.png", badge:"./icon-192.png", data:{ url:payload.fcmOptions?.link || payload.data?.url || "./" } };
   self.registration.showNotification(title, options);
 });
 self.addEventListener("notificationclick", event => {
@@ -28,7 +28,7 @@ const CACHE_NAME = "parkir-banjar-v56";
 const APP_SHELL = [
   "./", "./index.html", "./style.css", "./app.js",
   "./firebase-config.js", "./cloudinary-config.js", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"
+  "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

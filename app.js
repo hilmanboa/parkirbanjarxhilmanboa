@@ -115,7 +115,9 @@ async function registerPushToken() {
   if (!FCM_VAPID_PUBLIC_KEY || FCM_VAPID_PUBLIC_KEY.includes("PASTE_")) throw new Error("VAPID public key Firebase belum dipasang. Ambil dari Firebase Console > Project settings > Cloud Messaging.");
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Izin notifikasi belum diberikan. Aktifkan izin notifikasi untuk situs ini di pengaturan browser.");
-  const swReg = await navigator.serviceWorker.register("./service-worker.js");
+  await navigator.serviceWorker.register("./service-worker.js");
+  const swReg = await navigator.serviceWorker.ready;
+  if (!swReg.active) throw new Error("Service Worker belum aktif. Muat ulang halaman lalu coba lagi.");
   const m = await getMessagingInstance();
   if (!m) throw new Error("Firebase Messaging tidak tersedia di browser ini.");
   const token = await getToken(m, { vapidKey:FCM_VAPID_PUBLIC_KEY, serviceWorkerRegistration:swReg });
