@@ -95,3 +95,10 @@ Fitur foto:
 4. Foto yang diunggah merupakan aset cloud publik melalui URL. Hindari memotret wajah, kartu identitas, atau data pribadi yang tidak diperlukan.
 
 Catatan: menghapus catatan Firestore tidak otomatis menghapus file dari Cloudinary. Penghapusan file cloud memerlukan proses server-side bertanda tangan; jangan menaruh API Secret di browser.
+
+
+## V5.8 — Pengelolaan Riwayat Aktivitas
+- Akun `hilman@parkirbanjar.id` dapat memilih dan menghapus satu/beberapa aktivitas, atau menghapus seluruh dokumen `activity_logs`.
+- Penghapusan riwayat tidak menghapus dokumen `items`, foto Cloudinary, maupun akun petugas.
+- Terapkan `firestore.rules` terbaru melalui Firebase Console > Firestore Database > Rules sebelum menguji fitur hapus.
+- Akses hapus juga dibatasi di Firestore Rules; menyembunyikan tombol pada UI bukan satu-satunya pengaman.

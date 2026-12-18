@@ -5,13 +5,13 @@
   <meta name="theme-color" content="#101d32"><meta name="description" content="PARKIR BANJAR — sistem pencatatan barang titipan dan tertinggal."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>PARKIR BANJAR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5.17">
 </head>
 <body>
-  <div id="authLoading" class="auth-loading" role="status" aria-live="polite"><div class="auth-loading-card"><div class="brand-mark">PB</div><b>Memeriksa sesi login...</b><small>Mohon tunggu sebentar</small><span class="loading-spinner"></span></div></div>
+  <div id="authLoading" class="auth-loading" role="status" aria-live="polite"><div class="auth-loading-card"><div class="brand-mark"><img src="icon-192.png" alt="KAI Services Stasiun Banjar"></div><b>Memeriksa sesi login...</b><small>Mohon tunggu sebentar</small><span class="loading-spinner"></span></div></div>
   <section id="authScreen" class="auth-screen">
     <div class="auth-card">
-      <div class="brand-mark">PB</div><p class="eyebrow">LOST & FOUND MANAGEMENT</p>
+      <div class="brand-mark"><img src="icon-192.png" alt="KAI Services Stasiun Banjar"></div><p class="eyebrow">LOST & FOUND MANAGEMENT</p>
       <h1>PARKIR <span>BANJAR</span></h1><p class="muted">Sistem pencatatan barang titipan & tertinggal.</p>
       <form id="loginForm" class="stack">
         <label>Username petugas<input id="username" type="text" placeholder="Contoh: hilman" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -25,7 +25,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
-      <div class="side-brand"><div class="brand-mark small">PB</div><div><b>PARKIR BANJAR</b><small>OPERASIONAL</small></div></div>
+      <div class="side-brand"><div class="brand-mark small"><img src="icon-192.png" alt="KAI Services Stasiun Banjar"></div><div><b>PARKIR BANJAR</b><small>OPERASIONAL</small></div></div>
       <nav>
         <button class="nav-link active" data-page="dashboard"><span>▦</span> Dashboard</button>
         <button class="nav-link" data-page="items"><span>▤</span> Data Barang <i id="navCount">0</i></button>
@@ -35,7 +35,7 @@
     </aside>
 
     <main class="main">
-      <header class="topbar"><div><p class="eyebrow" id="todayLabel">OPERASIONAL</p><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><span class="live-dot"></span><span class="muted small-text">Data tersinkron</span><button id="enableNotificationsBtn" class="install-app-btn" type="button">♧ <span>Aktifkan Notifikasi</span></button><button id="installAppBtn" class="install-app-btn" type="button" hidden>⇩ <span>Pasang App</span></button><button id="topAddBtn" class="btn primary">＋ <span class="desktop-only">Catat Barang</span></button><button id="mobileLogoutBtn" class="mobile-logout" type="button" aria-label="Keluar dari akun">↪ Keluar</button></div></header>
+      <header class="topbar"><div><p class="eyebrow" id="todayLabel">OPERASIONAL</p><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><span class="live-dot"></span><span class="muted small-text">Data tersinkron</span><button id="enableNotificationsBtn" class="top-action-icon notification-action" type="button" aria-label="Aktifkan notifikasi" title="Aktifkan Notifikasi"><span class="action-symbol" aria-hidden="true">♧</span><span class="action-label">Aktifkan Notifikasi</span></button><button id="installAppBtn" class="top-action-icon install-action" type="button" aria-label="Pasang aplikasi" title="Pasang App"><span class="action-symbol" aria-hidden="true">⇩</span><span class="action-label">Pasang App</span></button><button id="topAddBtn" class="btn primary">＋ <span class="desktop-only">Catat Barang</span></button><button id="mobileLogoutBtn" class="mobile-logout" type="button" aria-label="Keluar dari akun">↪ Keluar</button></div></header>
 
       <section id="dashboardPage" class="page">
         <div class="welcome-row"><div><h3>Ringkasan barang</h3><p class="muted">Pantau barang titipan dan barang tertinggal di area parkir.</p></div><span class="date-chip" id="dateChip"></span></div>
@@ -52,7 +52,7 @@
       <section id="itemsPage" class="page hidden">
         <div class="section-head items-head"><div><h3>Data barang</h3><p class="muted">Kelola barang titipan dan barang tertinggal.</p></div><button id="addBtn" class="btn primary">＋ Catat Barang</button></div>
         <div class="filters panel">
-          <div class="searchbox"><span>⌕</span><input id="searchInput" placeholder="Cari nama barang, kode, ciri-ciri..."></div>
+          <div class="searchbox"><span>⌕</span><input id="searchInput" placeholder="Cari nama barang, atas nama, kode, ciri-ciri..."></div>
           <select id="typeFilter"><option value="">Semua jenis</option><option value="Titipan">Barang titipan</option><option value="Tertinggal">Barang tertinggal</option></select>
           <select id="categoryFilter"><option value="">Semua kategori</option><option>Helm</option><option>Tas</option><option>Koper</option><option>Kunci</option><option>Dompet</option><option>HP</option><option>Dokumen</option><option>Lainnya</option></select>
           <select id="statusFilter"><option value="">Semua status</option><option value="Disimpan">Belum diambil</option><option value="Diambil">Sudah diambil</option></select>
@@ -65,6 +65,11 @@
       </section>
       <section id="activityPage" class="page hidden">
         <div class="section-head"><div><h3>Riwayat aktivitas</h3><p class="muted">Catatan tindakan seluruh Admin secara real-time.</p></div></div>
+        <div id="activityManage" class="activity-manage panel hidden">
+          <div class="activity-manage-head"><label class="select-all-label"><input id="activitySelectAll" type="checkbox"> Pilih semua aktivitas</label><span id="activitySelectedCount" class="muted small-text">0 dipilih</span></div>
+          <div class="activity-manage-actions"><button id="deleteSelectedActivities" class="btn danger" type="button" disabled>Hapus terpilih</button><button id="deleteAllActivities" class="btn danger-outline" type="button">Hapus semua aktivitas</button></div>
+          <p class="tiny muted">Khusus Hilman. Penghapusan hanya menghapus riwayat aktivitas, bukan data barang atau foto.</p>
+        </div>
         <div class="panel table-panel"><div id="activityList" class="recent-list"><div class="empty-state">Memuat riwayat...</div></div></div>
       </section>
       <footer>© <span id="year"></span> PARKIR BANJAR <span>•</span> Sistem pencatatan internal <span>•</span> sipaling IT <strong>HILMAN BOA</strong></footer>
@@ -78,10 +83,11 @@
         <label>Jenis pencatatan<select id="itemType" required><option value="Tertinggal">Barang tertinggal</option><option value="Titipan">Barang titipan</option></select></label>
         <label>Kategori barang<select id="itemCategory" required><option value="">Pilih kategori</option><option>Helm</option><option>Tas</option><option>Koper</option><option>Kunci</option><option>Dompet</option><option>HP</option><option>Dokumen</option><option>Lainnya</option></select></label>
         <label class="span-2">Nama barang / identitas singkat<input id="itemName" maxlength="100" placeholder="Contoh: Helm hitam INK" required></label>
+        <label class="span-2">Atas nama (pemilik barang)<input id="ownerName" maxlength="100" placeholder="Contoh: Budi Santoso (opsional)"></label>
         <label>Lokasi ditemukan / dititipkan<input id="itemLocation" maxlength="100" placeholder="Contoh: Area parkir motor"></label>
         <label>Warna / ciri-ciri<input id="itemDescription" maxlength="250" placeholder="Contoh: Ada stiker merah di belakang"></label>
         <label class="span-2">Keterangan tambahan<textarea id="itemNotes" rows="2" maxlength="500" placeholder="Kondisi barang, kelengkapan, atau informasi lain..."></textarea></label>
-        <label class="span-2 photo-field">Foto barang <span class="optional">(wajib saat pencatatan baru)</span><input id="itemPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"><span class="tiny muted">Ambil foto langsung atau pilih dari galeri. Maksimal 8 MB.</span><div id="itemPhotoPreview" class="photo-preview hidden"></div></label>
+        <label class="span-2 photo-field">Foto barang <span class="optional">(wajib saat pencatatan baru)</span><input id="itemPhoto" class="photo-source-input" type="file" accept="image/jpeg,image/png,image/webp"><div class="photo-pick-actions"><button type="button" class="btn secondary photo-pick-btn" id="itemPhotoCamera">▣ Ambil Foto</button><button type="button" class="btn secondary photo-pick-btn" id="itemPhotoGallery">▧ Pilih dari Galeri</button></div><input id="itemPhotoCameraInput" class="photo-source-input" type="file" accept="image/*" capture="environment"><input id="itemPhotoGalleryInput" class="photo-source-input" type="file" accept="image/jpeg,image/png,image/webp"><span class="tiny muted">Ambil foto langsung dengan kamera atau pilih foto yang sudah tersimpan. Maksimal 8 MB.</span><div id="itemPhotoPreview" class="photo-preview hidden"></div></label>
       </div>
       <div class="dialog-actions"><button type="button" class="btn secondary" data-close="itemDialog">Batal</button><button class="btn primary" id="saveItemBtn" type="submit">Simpan barang</button></div>
       <p id="itemError" class="form-error"></p>
@@ -98,10 +104,16 @@
       <p class="muted" id="handoverItemName"></p>
       <label>Nama orang yang mengambil<input id="receiverName" maxlength="100" placeholder="Nama penerima" required></label>
       <label>Catatan penyerahan <span class="optional">(opsional)</span><textarea id="handoverNotes" rows="2" maxlength="300" placeholder="Contoh: Identitas telah dicocokkan"></textarea></label>
-      <label class="photo-field">Foto bukti pengambilan <span class="required-mark">(wajib)</span><input id="handoverPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required><span class="tiny muted">Foto barang saat diserahkan kepada penerima. Maksimal 8 MB.</span><div id="handoverPhotoPreview" class="photo-preview hidden"></div></label>
+      <label class="photo-field">Foto bukti pengambilan <span class="required-mark">(wajib)</span><input id="handoverPhoto" class="photo-source-input" type="file" accept="image/jpeg,image/png,image/webp"><div class="photo-pick-actions"><button type="button" class="btn secondary photo-pick-btn" id="handoverPhotoCamera">▣ Ambil Foto</button><button type="button" class="btn secondary photo-pick-btn" id="handoverPhotoGallery">▧ Pilih dari Galeri</button></div><input id="handoverPhotoCameraInput" class="photo-source-input" type="file" accept="image/*" capture="environment"><input id="handoverPhotoGalleryInput" class="photo-source-input" type="file" accept="image/jpeg,image/png,image/webp"><span class="tiny muted">Ambil foto barang dengan kamera atau pilih dari galeri. Maksimal 8 MB.</span><div id="handoverPhotoPreview" class="photo-preview hidden"></div></label>
       <div class="dialog-actions"><button type="button" class="btn secondary" data-close="handoverDialog">Batal</button><button type="submit" class="btn primary">Konfirmasi diambil</button></div><p id="handoverError" class="form-error"></p>
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
-  <script type="module" src="app.js?v=5.6"></script>
+  
+<script>
+(() => {
+ const init=()=>{document.querySelectorAll('select').forEach(s=>{if(s.dataset.customized==='1')return;s.dataset.customized='1';const w=document.createElement('div');w.className='pb-select-wrap';s.parentNode.insertBefore(w,s);w.appendChild(s);s.classList.add('pb-native-select');const t=document.createElement('button');t.type='button';t.className='pb-select-trigger';t.setAttribute('aria-haspopup','listbox');t.setAttribute('aria-expanded','false');const v=document.createElement('span');v.className='pb-select-value';const a=document.createElement('span');a.className='pb-select-arrow';a.textContent='⌄';t.append(v,a);const m=document.createElement('div');m.className='pb-select-menu';m.setAttribute('role','listbox');m.hidden=true;const refresh=()=>{const o=s.options[s.selectedIndex];v.textContent=o?o.textContent:'Pilih...';m.querySelectorAll('.pb-select-option').forEach((b,i)=>{const yes=s.options[i]===o;b.classList.toggle('selected',yes);b.setAttribute('aria-selected',yes?'true':'false');b.querySelector('.pb-select-check').textContent=yes?'✓':''})};[...s.options].forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='pb-select-option';b.setAttribute('role','option');const tx=document.createElement('span');tx.textContent=o.textContent;const ck=document.createElement('span');ck.className='pb-select-check';b.append(tx,ck);b.addEventListener('click',()=>{s.selectedIndex=i;s.dispatchEvent(new Event('change',{bubbles:true}));refresh();m.hidden=true;t.setAttribute('aria-expanded','false');w.classList.remove('is-open')});m.appendChild(b)});t.addEventListener('click',()=>{const open=m.hidden;document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'));document.querySelectorAll('.pb-select-trigger').forEach(x=>x.setAttribute('aria-expanded','false'));m.hidden=!open;t.setAttribute('aria-expanded',String(open));w.classList.toggle('is-open',open);if(open)refresh()});s.addEventListener('change',refresh);w.append(t,m);refresh()});document.addEventListener('click',e=>{if(e.target.closest('.pb-select-wrap'))return;document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'));document.querySelectorAll('.pb-select-trigger').forEach(x=>x.setAttribute('aria-expanded','false'))});document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'))}})};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+<script type="module" src="app.js?v=5.13"></script>
 </body></html>

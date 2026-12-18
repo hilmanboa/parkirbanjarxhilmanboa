@@ -12,6 +12,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Super Admin dibatasi ke akun Hilman yang email Firebase-nya tetap.
+    function isSuperAdmin() {
+      return isAdmin() && request.auth.token.email == 'hilman@parkirbanjar.id';
+    }
+
     match /users/{userId} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == userId);
       allow list: if isAdmin();
@@ -24,7 +29,8 @@ service cloud.firestore {
 
     match /activity_logs/{logId} {
       allow read, create: if isAdmin();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSuperAdmin();
     }
   }
 }

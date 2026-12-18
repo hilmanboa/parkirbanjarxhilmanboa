@@ -24,7 +24,7 @@ self.addEventListener("notificationclick", event => {
   }));
 });
 
-const CACHE_NAME = "parkir-banjar-v56";
+const CACHE_NAME = "parkir-banjar-v515";
 const APP_SHELL = [
   "./", "./index.html", "./style.css", "./app.js",
   "./firebase-config.js", "./cloudinary-config.js", "./manifest.webmanifest",

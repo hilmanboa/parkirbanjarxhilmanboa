@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, limit, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { cloudinaryConfig } from "./cloudinary-config.js";
@@ -14,6 +14,8 @@ const FCM_VAPID_PUBLIC_KEY = "BOuLF25TLaaO5Gpkpd8MMd4SbGyQtcDtzsiZBuQNZbTv54kWGc
 let messaging = null, messagingReady = false;
 const $ = id => document.getElementById(id);
 let currentUser = null, profile = null, records = [], activities = [];
+const selectedActivityIds = new Set();
+const isSuperAdmin = () => (currentUser?.email || "").toLowerCase() === "hilman@parkirbanjar.id";
 let stopItems = null, stopActivities = null, editingId = null, editingPhotoUrl = "", activeHandoverId = null, toastTimer = null;
 const USERNAMES = { hilman:"Hilman", dadan:"Dadan", feri:"Feri", tri:"Tri", natan:"Natan" };
 const LOGIN_EMAIL_DOMAIN = "parkirbanjar.id";
@@ -51,6 +53,25 @@ function previewPhoto(inputId, previewId) {
 }
 previewPhoto("itemPhoto", "itemPhotoPreview");
 previewPhoto("handoverPhoto", "handoverPhotoPreview");
+function setupPhotoPicker(targetId, cameraButtonId, galleryButtonId, cameraInputId, galleryInputId) {
+  const target = $(targetId), cameraInput = $(cameraInputId), galleryInput = $(galleryInputId);
+  const transferFile = source => {
+    const file = source.files?.[0];
+    if (!file) return;
+    try { validatePhoto(file, true); }
+    catch (err) { source.value = ""; toast(err.message); return; }
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    target.files = transfer.files;
+    target.dispatchEvent(new Event("change", { bubbles:true }));
+  };
+  $(cameraButtonId).addEventListener("click", () => cameraInput.click());
+  $(galleryButtonId).addEventListener("click", () => galleryInput.click());
+  cameraInput.addEventListener("change", () => transferFile(cameraInput));
+  galleryInput.addEventListener("change", () => transferFile(galleryInput));
+}
+setupPhotoPicker("itemPhoto", "itemPhotoCamera", "itemPhotoGallery", "itemPhotoCameraInput", "itemPhotoGalleryInput");
+setupPhotoPicker("handoverPhoto", "handoverPhotoCamera", "handoverPhotoGallery", "handoverPhotoCameraInput", "handoverPhotoGalleryInput");
 async function uploadPhoto(file, folder) {
   validatePhoto(file, true);
   if (!cloudinaryConfig.cloudName || !cloudinaryConfig.uploadPreset) throw new Error("Konfigurasi Cloudinary belum lengkap.");
@@ -214,8 +235,10 @@ function subscribeRecords() {
   stopItems = onSnapshot(q, snap => { records = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderStats(); renderRecent(); renderTable(); }, err => { console.error(err); toast("Tidak dapat membaca data barang. Periksa Firestore Rules."); });
 }
 function subscribeActivities() {
-  const q = query(collection(db, "activity_logs"), orderBy("createdAt", "desc"), limit(100));
-  stopActivities = onSnapshot(q, snap => { activities = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderActivities(); }, err => { console.error(err); $("activityList").innerHTML = '<div class="empty-state">Riwayat belum dapat dimuat. Periksa Rules Firestore.</div>'; });
+  const q = query(collection(db, "activity_logs"), orderBy("createdAt", "desc"));
+  stopActivities = onSnapshot(q, snap => { activities = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    for (const id of [...selectedActivityIds]) if (!activities.some(a => a.id === id)) selectedActivityIds.delete(id);
+    renderActivities(); }, err => { console.error(err); $("activityList").innerHTML = '<div class="empty-state">Riwayat belum dapat dimuat. Periksa Rules Firestore.</div>'; });
 }
 async function logActivity(action, item, detail = "") {
   try { await addDoc(collection(db, "activity_logs"), { action, itemCode:item?.code || "-", itemName:item?.name || "-", detail, userUid:currentUser.uid, userName:displayName(), createdAt:serverTimestamp() }); }
@@ -235,15 +258,68 @@ function renderRecent() {
   $("recentList").innerHTML = list.length ? list.map(r => `<div class="recent-row">${itemImage(r)}<div class="item-main"><b>${safe(r.name)}</b><small>${safe(r.code || "")} · ${safe(r.category)}</small></div><div class="recent-meta">${fmtDate(r.createdAt)}</div><div class="recent-meta">${safe(r.officerName || "-")}</div><div><span class="status ${r.status === "Diambil" ? "done" : "pending"}">${r.status === "Diambil" ? "Sudah diambil" : "Disimpan"}</span></div></div>`).join("") : '<div class="empty-state">Belum ada data barang.</div>';
 }
 function renderActivities() {
-  $("activityList").innerHTML = activities.length ? activities.map(a => `<div class="activity-row"><div class="activity-icon">${a.action === "HAPUS" ? "×" : a.action === "SERAH_TERIMA" ? "✓" : a.action === "EDIT" ? "✎" : "+"}</div><div class="activity-copy"><b>${safe(a.userName || "Admin")} · ${safe(a.action || "AKTIVITAS")}</b><small>${safe(a.itemCode)} · ${safe(a.itemName)}${a.detail ? " · " + safe(a.detail) : ""}</small></div><div class="activity-time">${fmtDate(a.createdAt)}</div></div>`).join("") : '<div class="empty-state">Belum ada riwayat aktivitas.</div>';
+  const toolbar = $("activityManage");
+  if (toolbar) toolbar.classList.toggle("hidden", !isSuperAdmin());
+  if (isSuperAdmin() && $("activitySelectAll")) {
+    $("activitySelectAll").checked = activities.length > 0 && activities.every(a => selectedActivityIds.has(a.id));
+    $("activitySelectedCount").textContent = `${selectedActivityIds.size} dipilih dari ${activities.length} aktivitas`;
+    $("deleteSelectedActivities").disabled = selectedActivityIds.size === 0;
+  }
+  $("activityList").innerHTML = activities.length ? activities.map(a => `<div class="activity-row">
+    ${isSuperAdmin() ? `<label class="activity-select"><input type="checkbox" data-activity-select="${safe(a.id)}" ${selectedActivityIds.has(a.id) ? "checked" : ""} aria-label="Pilih aktivitas"></label>` : ""}
+    <div class="activity-icon">${a.action === "HAPUS" ? "×" : a.action === "SERAH_TERIMA" ? "✓" : a.action === "EDIT" ? "✎" : "+"}</div>
+    <div class="activity-copy"><b>${safe(a.userName || "Admin")} · ${safe(a.action || "AKTIVITAS")}</b><small>${safe(a.itemCode)} · ${safe(a.itemName)}${a.detail ? " · " + safe(a.detail) : ""}</small></div><div class="activity-time">${fmtDate(a.createdAt)}</div></div>`).join("") : '<div class="empty-state">Belum ada riwayat aktivitas.</div>';
+  $("activityList").querySelectorAll("[data-activity-select]").forEach(input => input.addEventListener("change", () => {
+    if (input.checked) selectedActivityIds.add(input.dataset.activitySelect); else selectedActivityIds.delete(input.dataset.activitySelect);
+    renderActivities();
+  }));
+} 
+
+async function deleteActivityDocuments(ids) {
+  // Firestore batch maksimal 500 operasi; pecah agar aman untuk riwayat panjang.
+  for (let i = 0; i < ids.length; i += 450) {
+    const batch = writeBatch(db);
+    ids.slice(i, i + 450).forEach(id => batch.delete(doc(db, "activity_logs", id)));
+    await batch.commit();
+  }
 }
+if ($("activitySelectAll")) $("activitySelectAll").addEventListener("change", () => {
+  if (!isSuperAdmin()) return;
+  if ($("activitySelectAll").checked) activities.forEach(a => selectedActivityIds.add(a.id));
+  else selectedActivityIds.clear();
+  renderActivities();
+});
+if ($("deleteSelectedActivities")) $("deleteSelectedActivities").addEventListener("click", async () => {
+  if (!isSuperAdmin()) return toast("Fitur ini khusus akun Hilman.");
+  const ids = [...selectedActivityIds];
+  if (!ids.length) return toast("Pilih aktivitas yang ingin dihapus.");
+  if (!confirm(`Hapus ${ids.length} aktivitas terpilih? Data barang tidak akan terhapus.`)) return;
+  try {
+    await deleteActivityDocuments(ids);
+    selectedActivityIds.clear();
+    toast(`${ids.length} aktivitas berhasil dihapus. Data barang tetap aman.`);
+  } catch (err) { console.error(err); toast("Gagal menghapus aktivitas. Periksa Firestore Rules."); }
+});
+if ($("deleteAllActivities")) $("deleteAllActivities").addEventListener("click", async () => {
+  if (!isSuperAdmin()) return toast("Fitur ini khusus akun Hilman.");
+  if (!activities.length) return toast("Tidak ada aktivitas untuk dihapus.");
+  if (!confirm(`PERINGATAN: Hapus SEMUA ${activities.length} aktivitas? Data barang dan foto tetap aman. Tindakan ini tidak bisa dibatalkan.`)) return;
+  if (prompt('Ketik HAPUS untuk mengonfirmasi penghapusan seluruh riwayat aktivitas:') !== "HAPUS") return toast("Penghapusan dibatalkan.");
+  try {
+    const snap = await getDocs(collection(db, "activity_logs"));
+    const ids = snap.docs.map(d => d.id);
+    await deleteActivityDocuments(ids);
+    selectedActivityIds.clear();
+    toast(`Berhasil menghapus ${ids.length} aktivitas. Data barang tetap aman.`);
+  } catch (err) { console.error(err); toast("Gagal menghapus semua aktivitas. Periksa Firestore Rules."); }
+});
 function filtered() {
   const term = $("searchInput").value.toLowerCase().trim(), type = $("typeFilter").value, cat = $("categoryFilter").value, status = $("statusFilter").value;
-  return records.filter(r => (!term || [r.name, r.code, r.description, r.location, r.notes].join(" ").toLowerCase().includes(term)) && (!type || r.type === type) && (!cat || r.category === cat) && (!status || r.status === status));
+  return records.filter(r => (!term || [r.name, r.ownerName, r.code, r.description, r.location, r.notes, r.receiverName].join(" ").toLowerCase().includes(term)) && (!type || r.type === type) && (!cat || r.category === cat) && (!status || r.status === status));
 }
 function renderTable() {
   const data = filtered();
-  $("itemsBody").innerHTML = data.map(r => `<tr><td><div class="table-item">${itemImage(r)}<div><b>${safe(r.name)}</b><small>${safe(r.code || "")}</small></div></div></td><td><div class="type-tag"><b>${safe(r.type)}</b>${safe(r.category)}</div></td><td>${fmtDate(r.createdAt)}</td><td>${safe(r.officerName || "-")}</td><td><span class="status ${r.status === "Diambil" ? "done" : "pending"}">${r.status === "Diambil" ? "Sudah diambil" : "Disimpan"}</span></td><td><button class="action-btn" data-detail="${safe(r.id)}">Detail</button></td></tr>`).join("");
+  $("itemsBody").innerHTML = data.map(r => { const personLabel = r.type === "Tertinggal" ? "Temuan" : "Atas nama"; const personValue = r.type === "Tertinggal" ? (r.ownerName || "Barang temuan") : (r.ownerName || "Belum diisi"); return `<tr><td><div class="table-item">${itemImage(r)}<div><b>${safe(r.name)}</b><small>${safe(r.code || "")}</small><small class="item-owner"><strong>${personLabel}:</strong> ${safe(personValue)}</small></div></div></td><td><div class="type-tag"><b>${safe(r.type)}</b>${safe(r.category)}</div></td><td>${fmtDate(r.createdAt)}</td><td>${safe(r.officerName || "-")}</td><td><span class="status ${r.status === "Diambil" ? "done" : "pending"}">${r.status === "Diambil" ? "Sudah diambil" : "Disimpan"}</span></td><td><button class="action-btn" data-detail="${safe(r.id)}">Detail</button></td></tr>`; }).join("");
   $("emptyItems").classList.toggle("hidden", data.length !== 0); if (!data.length) $("itemsBody").innerHTML = "";
   $("itemsBody").querySelectorAll("[data-detail]").forEach(b => b.addEventListener("click", () => showDetail(b.dataset.detail)));
 }
@@ -259,7 +335,7 @@ function resetItemForm() {
   editingId = null; editingPhotoUrl = "";
   $("itemForm").reset(); $("itemPhotoPreview").replaceChildren(); $("itemPhotoPreview").classList.add("hidden");
   $("itemDialogTitle").textContent = "Catat barang baru"; $("itemError").textContent = "";
-  $("itemPhoto").required = true;
+  $("itemPhoto").required = false;
 }
 function showNewItem() { resetItemForm(); openDialog("itemDialog"); }
 $("addBtn").addEventListener("click", showNewItem); $("topAddBtn").addEventListener("click", showNewItem);
@@ -267,7 +343,7 @@ function makeCode() { const d = new Date(), date = [d.getFullYear(), String(d.ge
 
 $("itemForm").addEventListener("submit", async e => {
   e.preventDefault(); const btn = $("saveItemBtn"); $("itemError").textContent = "";
-  const data = { type:$("itemType").value, category:$("itemCategory").value, name:$("itemName").value.trim(), location:$("itemLocation").value.trim(), description:$("itemDescription").value.trim(), notes:$("itemNotes").value.trim() };
+  const data = { type:$("itemType").value, category:$("itemCategory").value, name:$("itemName").value.trim(), ownerName:$("ownerName").value.trim(), location:$("itemLocation").value.trim(), description:$("itemDescription").value.trim(), notes:$("itemNotes").value.trim() };
   if (!data.category) { $("itemError").textContent = "Pilih kategori barang."; return; }
   try {
     setBusy(btn, true, "Mengunggah foto...");
@@ -295,7 +371,7 @@ $("itemForm").addEventListener("submit", async e => {
 function showDetail(id) {
   const r = records.find(x => x.id === id); if (!r) return;
   $("detailTitle").textContent = r.name;
-  $("detailContent").innerHTML = `<div class="detail-grid"><div class="detail-cell"><small>Kode pencatatan</small><b>${safe(r.code)}</b></div><div class="detail-cell"><small>Status</small><b>${r.status === "Diambil" ? "Sudah diambil" : "Belum diambil"}</b></div><div class="detail-cell"><small>Jenis</small><b>${safe(r.type)}</b></div><div class="detail-cell"><small>Kategori</small><b>${safe(r.category)}</b></div><div class="detail-cell"><small>Tanggal masuk</small><b>${fmtDate(r.createdAt)}</b></div><div class="detail-cell"><small>Petugas</small><b>${safe(r.officerName || "-")}</b></div><div class="detail-cell"><small>Lokasi</small><b>${safe(r.location || "-")}</b></div><div class="detail-cell"><small>Warna / ciri-ciri</small><b>${safe(r.description || "-")}</b></div>${r.status === "Diambil" ? `<div class="detail-cell"><small>Diambil oleh</small><b>${safe(r.receiverName || "-")}</b></div><div class="detail-cell"><small>Waktu penyerahan</small><b>${fmtDate(r.handoverAt)}</b></div>` : ""}</div><div class="detail-photos">${photoMarkup(r.photoUrl, "Foto barang saat dicatat")}${photoMarkup(r.handoverPhotoUrl, "Foto bukti saat diambil")}</div><p class="detail-notes">${safe(r.notes || "Tidak ada keterangan tambahan.")}</p>${r.handoverNotes ? `<p class="detail-notes"><b>Catatan penyerahan:</b> ${safe(r.handoverNotes)}</p>` : ""}`;
+  $("detailContent").innerHTML = `<div class="detail-grid"><div class="detail-cell"><small>Kode pencatatan</small><b>${safe(r.code)}</b></div><div class="detail-cell"><small>Status</small><b>${r.status === "Diambil" ? "Sudah diambil" : "Belum diambil"}</b></div><div class="detail-cell"><small>Jenis</small><b>${safe(r.type)}</b></div><div class="detail-cell"><small>Kategori</small><b>${safe(r.category)}</b></div><div class="detail-cell"><small>Tanggal masuk</small><b>${fmtDate(r.createdAt)}</b></div><div class="detail-cell"><small>Petugas</small><b>${safe(r.officerName || "-")}</b></div><div class="detail-cell"><small>Atas nama / pemilik barang</small><b>${safe(r.ownerName || "-")}</b></div><div class="detail-cell"><small>Lokasi</small><b>${safe(r.location || "-")}</b></div><div class="detail-cell"><small>Warna / ciri-ciri</small><b>${safe(r.description || "-")}</b></div>${r.status === "Diambil" ? `<div class="detail-cell"><small>Diambil oleh</small><b>${safe(r.receiverName || "-")}</b></div><div class="detail-cell"><small>Waktu penyerahan</small><b>${fmtDate(r.handoverAt)}</b></div>` : ""}</div><div class="detail-photos">${photoMarkup(r.photoUrl, "Foto barang saat dicatat")}${photoMarkup(r.handoverPhotoUrl, "Foto bukti saat diambil")}</div><p class="detail-notes">${safe(r.notes || "Tidak ada keterangan tambahan.")}</p>${r.handoverNotes ? `<p class="detail-notes"><b>Catatan penyerahan:</b> ${safe(r.handoverNotes)}</p>` : ""}`;
   const actions = $("detailActions");
   actions.innerHTML = `<button class="btn secondary" id="closeDetail">Tutup</button><button class="btn danger" id="deleteItem">Hapus data</button>${r.status !== "Diambil" ? `<button class="btn secondary" id="editItem">Edit data</button><button class="btn primary" id="handoverItem">Tandai diambil</button>` : ""}`;
   $("closeDetail").onclick = () => closeDialog("detailDialog");
@@ -312,8 +388,8 @@ function showDetail(id) {
 }
 function editItem(r) {
   editingId = r.id; editingPhotoUrl = r.photoUrl || ""; $("itemDialogTitle").textContent = "Edit data barang";
-  $("itemForm").reset(); $("itemPhoto").required = !editingPhotoUrl;
-  for (const [id,key] of [["itemType","type"],["itemCategory","category"],["itemName","name"],["itemLocation","location"],["itemDescription","description"],["itemNotes","notes"]]) $(id).value = r[key] || "";
+  $("itemForm").reset(); $("itemPhoto").required = false;
+  for (const [id,key] of [["itemType","type"],["itemCategory","category"],["itemName","name"],["ownerName","ownerName"],["itemLocation","location"],["itemDescription","description"],["itemNotes","notes"]]) $(id).value = r[key] || "";
   const preview = $("itemPhotoPreview"); preview.replaceChildren();
   if (editingPhotoUrl) {
     const img = document.createElement("img"); img.src = editingPhotoUrl; img.alt = "Foto barang saat ini"; preview.append(img);
@@ -340,8 +416,8 @@ $("handoverForm").addEventListener("submit", async e => {
 });
 $("exportBtn").addEventListener("click", () => {
   const data = filtered(); if (!data.length) { toast("Tidak ada data untuk diekspor."); return; }
-  const cols = ["Kode","Nama Barang","Jenis","Kategori","Lokasi","Ciri-ciri","Keterangan","Tanggal Masuk","Petugas","Status","Penerima","Tanggal Diambil","Foto Barang","Foto Pengambilan"];
-  const rows = data.map(r => [r.code,r.name,r.type,r.category,r.location,r.description,r.notes,fmtDate(r.createdAt),r.officerName,r.status,r.receiverName,fmtDate(r.handoverAt),r.photoUrl || "",r.handoverPhotoUrl || ""]);
+  const cols = ["Kode","Nama Barang","Atas Nama","Jenis","Kategori","Lokasi","Ciri-ciri","Keterangan","Tanggal Masuk","Petugas","Status","Penerima","Tanggal Diambil","Foto Barang","Foto Pengambilan"];
+  const rows = data.map(r => [r.code,r.name,r.ownerName || "",r.type,r.category,r.location,r.description,r.notes,fmtDate(r.createdAt),r.officerName,r.status,r.receiverName,fmtDate(r.handoverAt),r.photoUrl || "",r.handoverPhotoUrl || ""]);
   const csv = [cols,...rows].map(row => row.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\r\n");
   const blob = new Blob(["\ufeff"+csv], { type:"text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = `laporan-parkir-banjar-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url); toast("Laporan CSV berhasil dibuat.");
