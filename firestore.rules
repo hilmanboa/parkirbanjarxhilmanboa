@@ -12,9 +12,28 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Super Admin dibatasi ke akun Hilman yang email Firebase-nya tetap.
+    // Super Admin khusus akun Hilman.
     function isSuperAdmin() {
       return isAdmin() && request.auth.token.email == 'hilman@parkirbanjar.id';
+    }
+
+    function isLimitedItemEdit() {
+      return isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'type', 'notes', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['type', 'notes']);
+    }
+
+    function isHandoverUpdate() {
+      return isAdmin()
+        && resource.data.status == 'Disimpan'
+        && request.resource.data.status == 'Diambil'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'receiverName', 'handoverNotes', 'handoverPhotoUrl',
+          'handoverPhotoPublicId', 'handoverAt', 'handedOverBy',
+          'handedOverByName', 'updatedAt'
+        ]);
     }
 
     match /users/{userId} {
@@ -24,7 +43,9 @@ service cloud.firestore {
     }
 
     match /items/{itemId} {
-      allow read, create, update, delete: if isAdmin();
+      allow read, create: if isAdmin();
+      allow update: if isSuperAdmin() || isLimitedItemEdit() || isHandoverUpdate();
+      allow delete: if isSuperAdmin();
     }
 
     match /activity_logs/{logId} {

@@ -15,7 +15,19 @@ let messaging = null, messagingReady = false;
 const $ = id => document.getElementById(id);
 let currentUser = null, profile = null, records = [], activities = [];
 const selectedActivityIds = new Set();
-const isSuperAdmin = () => (currentUser?.email || "").toLowerCase() === "hilman@parkirbanjar.id";
+let activeActivityFilter = "masuk", activeItemFilter = "masuk";
+// Hak Super Admin harus cocok pada akun Firebase dan profil pengguna.
+const isSuperAdmin = () => {
+  const email = (currentUser?.email || "").trim().toLowerCase();
+  const profileName = String(profile?.name || profile?.displayName || "").trim().toLowerCase();
+  return email === "hilman@parkirbanjar.id" && (!profileName || /^hilman(?:\b|$)/.test(profileName));
+};
+function showAccessDenied(action = "fitur ini") {
+  const dlg = $("accessDeniedDialog");
+  if (!dlg) { toast("HIHUU TIDAK BISA — Akses hanya untuk Super Admin."); return; }
+  $("accessDeniedMessage").textContent = `Maaf, ${action} hanya dapat dilakukan oleh Super Admin PARKIR BANJAR.`;
+  if (!dlg.open) dlg.showModal();
+}
 let stopItems = null, stopActivities = null, editingId = null, editingPhotoUrl = "", activeHandoverId = null, toastTimer = null;
 const USERNAMES = { hilman:"Hilman", dadan:"Dadan", feri:"Feri", tri:"Tri", natan:"Natan" };
 const LOGIN_EMAIL_DOMAIN = "parkirbanjar.id";
@@ -232,7 +244,7 @@ onAuthStateChanged(auth, async user => {
 
 function subscribeRecords() {
   const q = query(collection(db, "items"), orderBy("createdAt", "desc"));
-  stopItems = onSnapshot(q, snap => { records = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderStats(); renderRecent(); renderTable(); }, err => { console.error(err); toast("Tidak dapat membaca data barang. Periksa Firestore Rules."); });
+  stopItems = onSnapshot(q, snap => { records = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderStats(); renderRecent(); renderTable(); renderActivities(); }, err => { console.error(err); toast("Tidak dapat membaca data barang. Periksa Firestore Rules."); });
 }
 function subscribeActivities() {
   const q = query(collection(db, "activity_logs"), orderBy("createdAt", "desc"));
@@ -257,24 +269,69 @@ function renderRecent() {
   const list = records.slice(0, 6);
   $("recentList").innerHTML = list.length ? list.map(r => `<div class="recent-row">${itemImage(r)}<div class="item-main"><b>${safe(r.name)}</b><small>${safe(r.code || "")} · ${safe(r.category)}</small></div><div class="recent-meta">${fmtDate(r.createdAt)}</div><div class="recent-meta">${safe(r.officerName || "-")}</div><div><span class="status ${r.status === "Diambil" ? "done" : "pending"}">${r.status === "Diambil" ? "Sudah diambil" : "Disimpan"}</span></div></div>`).join("") : '<div class="empty-state">Belum ada data barang.</div>';
 }
+function dateValue(v) {
+  if (!v) return null;
+  const d = v.toDate ? v.toDate() : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function activityAgeDays(record) {
+  const d = dateValue(record.createdAt);
+  return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : 0;
+}
 function renderActivities() {
+  const masuk = activities.filter(a => a.action === "BARANG_MASUK");
+  const terima = activities.filter(a => a.action === "SERAH_TERIMA");
+  const lama = records.filter(r => r.status !== "Diambil" && activityAgeDays(r) >= 7);
+  $("activityCountMasuk").textContent = masuk.length;
+  $("activityCountTerima").textContent = terima.length;
+  $("activityCountLama").textContent = lama.length;
+  document.querySelectorAll("[data-activity-filter]").forEach(btn => {
+    const active = btn.dataset.activityFilter === activeActivityFilter;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  const hints = {
+    masuk:"Barang yang baru dicatat masuk ke sistem.",
+    terima:"Riwayat barang yang sudah diserahkan kepada penerima.",
+    lama:"Barang yang masih tersimpan dan sudah berusia 7 hari atau lebih. Segera lakukan pengecekan."
+  };
+  $("activityCategoryHint").textContent = hints[activeActivityFilter];
   const toolbar = $("activityManage");
-  if (toolbar) toolbar.classList.toggle("hidden", !isSuperAdmin());
-  if (isSuperAdmin() && $("activitySelectAll")) {
-    $("activitySelectAll").checked = activities.length > 0 && activities.every(a => selectedActivityIds.has(a.id));
-    $("activitySelectedCount").textContent = `${selectedActivityIds.size} dipilih dari ${activities.length} aktivitas`;
-    $("deleteSelectedActivities").disabled = selectedActivityIds.size === 0;
+  if (toolbar) toolbar.classList.toggle("hidden", !isSuperAdmin() || activeActivityFilter === "lama");
+  if (activeActivityFilter === "lama") {
+    const sorted = [...lama].sort((a,b) => activityAgeDays(b)-activityAgeDays(a));
+    $("activityList").innerHTML = sorted.length ? sorted.map(r => `<article class="activity-card overdue-card">
+      <div class="activity-card-top"><span class="activity-pill overdue-pill">Perlu perhatian</span><span class="activity-age">${activityAgeDays(r)} hari tersimpan</span></div>
+      <div class="activity-card-main"><div class="activity-icon overdue-icon">!</div><div class="activity-copy"><b>${safe(r.name || "Barang tanpa nama")}</b><small>${safe(r.code || "-")} · ${safe(r.category || "Lainnya")} · ${safe(r.type || r.itemType || "Barang")}</small><small>Petugas: ${safe(r.officerName || "-")} · ${safe(r.location || "Lokasi tidak dicatat")}</small></div></div>
+      <div class="activity-card-foot"><span>Dicatat ${fmtDate(r.createdAt)}</span><span class="status pending">${safe(r.status || "Disimpan")}</span></div>
+    </article>`).join("") : '<div class="empty-state">Tidak ada barang yang tersimpan lebih dari 7 hari. Mantap!</div>';
+    return;
   }
-  $("activityList").innerHTML = activities.length ? activities.map(a => `<div class="activity-row">
-    ${isSuperAdmin() ? `<label class="activity-select"><input type="checkbox" data-activity-select="${safe(a.id)}" ${selectedActivityIds.has(a.id) ? "checked" : ""} aria-label="Pilih aktivitas"></label>` : ""}
-    <div class="activity-icon">${a.action === "HAPUS" ? "×" : a.action === "SERAH_TERIMA" ? "✓" : a.action === "EDIT" ? "✎" : "+"}</div>
-    <div class="activity-copy"><b>${safe(a.userName || "Admin")} · ${safe(a.action || "AKTIVITAS")}</b><small>${safe(a.itemCode)} · ${safe(a.itemName)}${a.detail ? " · " + safe(a.detail) : ""}</small></div><div class="activity-time">${fmtDate(a.createdAt)}</div></div>`).join("") : '<div class="empty-state">Belum ada riwayat aktivitas.</div>';
+  const selected = activeActivityFilter === "masuk" ? masuk : terima;
+  if (isSuperAdmin() && $("activitySelectAll")) {
+    const visibleIds = selected.map(a => a.id);
+    $("activitySelectAll").checked = visibleIds.length > 0 && visibleIds.every(id => selectedActivityIds.has(id));
+    $("activitySelectedCount").textContent = `${visibleIds.filter(id => selectedActivityIds.has(id)).length} dipilih dari ${visibleIds.length} aktivitas`;
+    $("deleteSelectedActivities").disabled = visibleIds.filter(id => selectedActivityIds.has(id)).length === 0;
+  }
+  const isTerima = activeActivityFilter === "terima";
+  $("activityList").innerHTML = selected.length ? selected.map(a => `<article class="activity-card">
+    <div class="activity-card-top"><span class="activity-pill ${isTerima ? "terima-pill" : "masuk-pill"}">${isTerima ? "Barang diterima / diserahkan" : "Barang masuk"}</span><span class="activity-time">${fmtDate(a.createdAt)}</span></div>
+    <div class="activity-card-main">
+      ${isSuperAdmin() ? `<label class="activity-select"><input type="checkbox" data-activity-select="${safe(a.id)}" ${selectedActivityIds.has(a.id) ? "checked" : ""} aria-label="Pilih aktivitas"></label>` : ""}
+      <div class="activity-icon ${isTerima ? "terima-icon" : "masuk-icon"}">${isTerima ? "✓" : "+"}</div>
+      <div class="activity-copy"><b>${safe(a.itemName || "Barang tanpa nama")}</b><small>${safe(a.itemCode || "-")}</small><small>Petugas: ${safe(a.userName || "Admin")}</small>${a.detail ? `<p>${safe(a.detail)}</p>` : ""}</div>
+    </div>
+  </article>`).join("") : `<div class="empty-state">Belum ada riwayat ${isTerima ? "serah terima" : "barang masuk"}.</div>`;
   $("activityList").querySelectorAll("[data-activity-select]").forEach(input => input.addEventListener("change", () => {
     if (input.checked) selectedActivityIds.add(input.dataset.activitySelect); else selectedActivityIds.delete(input.dataset.activitySelect);
     renderActivities();
   }));
-} 
-
+}
+document.querySelectorAll("[data-activity-filter]").forEach(btn => btn.addEventListener("click", () => {
+  activeActivityFilter = btn.dataset.activityFilter;
+  renderActivities();
+}));
 async function deleteActivityDocuments(ids) {
   // Firestore batch maksimal 500 operasi; pecah agar aman untuk riwayat panjang.
   for (let i = 0; i < ids.length; i += 450) {
@@ -285,12 +342,13 @@ async function deleteActivityDocuments(ids) {
 }
 if ($("activitySelectAll")) $("activitySelectAll").addEventListener("change", () => {
   if (!isSuperAdmin()) return;
-  if ($("activitySelectAll").checked) activities.forEach(a => selectedActivityIds.add(a.id));
-  else selectedActivityIds.clear();
+  const visible = activities.filter(a => activeActivityFilter === "masuk" ? a.action === "BARANG_MASUK" : a.action === "SERAH_TERIMA");
+  if ($("activitySelectAll").checked) visible.forEach(a => selectedActivityIds.add(a.id));
+  else visible.forEach(a => selectedActivityIds.delete(a.id));
   renderActivities();
 });
 if ($("deleteSelectedActivities")) $("deleteSelectedActivities").addEventListener("click", async () => {
-  if (!isSuperAdmin()) return toast("Fitur ini khusus akun Hilman.");
+  if (!isSuperAdmin()) return showAccessDenied("menghapus riwayat aktivitas");
   const ids = [...selectedActivityIds];
   if (!ids.length) return toast("Pilih aktivitas yang ingin dihapus.");
   if (!confirm(`Hapus ${ids.length} aktivitas terpilih? Data barang tidak akan terhapus.`)) return;
@@ -301,7 +359,7 @@ if ($("deleteSelectedActivities")) $("deleteSelectedActivities").addEventListene
   } catch (err) { console.error(err); toast("Gagal menghapus aktivitas. Periksa Firestore Rules."); }
 });
 if ($("deleteAllActivities")) $("deleteAllActivities").addEventListener("click", async () => {
-  if (!isSuperAdmin()) return toast("Fitur ini khusus akun Hilman.");
+  if (!isSuperAdmin()) return showAccessDenied("menghapus riwayat aktivitas");
   if (!activities.length) return toast("Tidak ada aktivitas untuk dihapus.");
   if (!confirm(`PERINGATAN: Hapus SEMUA ${activities.length} aktivitas? Data barang dan foto tetap aman. Tindakan ini tidak bisa dibatalkan.`)) return;
   if (prompt('Ketik HAPUS untuk mengonfirmasi penghapusan seluruh riwayat aktivitas:') !== "HAPUS") return toast("Penghapusan dibatalkan.");
@@ -313,16 +371,30 @@ if ($("deleteAllActivities")) $("deleteAllActivities").addEventListener("click",
     toast(`Berhasil menghapus ${ids.length} aktivitas. Data barang tetap aman.`);
   } catch (err) { console.error(err); toast("Gagal menghapus semua aktivitas. Periksa Firestore Rules."); }
 });
+function itemMatchesCategory(r) {
+  const age = activityAgeDays(r);
+  if (activeItemFilter === "terima") return r.status === "Diambil";
+  if (activeItemFilter === "lama") return r.status !== "Diambil" && age >= 7;
+  return r.status !== "Diambil" && age < 7;
+}
 function filtered() {
   const term = $("searchInput").value.toLowerCase().trim(), type = $("typeFilter").value, cat = $("categoryFilter").value, status = $("statusFilter").value;
-  return records.filter(r => (!term || [r.name, r.ownerName, r.code, r.description, r.location, r.notes, r.receiverName].join(" ").toLowerCase().includes(term)) && (!type || r.type === type) && (!cat || r.category === cat) && (!status || r.status === status));
+  return records.filter(r => itemMatchesCategory(r) && (!term || [r.name, r.ownerName, r.code, r.description, r.location, r.notes, r.receiverName].join(" ").toLowerCase().includes(term)) && (!type || r.type === type) && (!cat || r.category === cat) && (!status || r.status === status));
 }
 function renderTable() {
+  const masukCount = records.filter(r => r.status !== "Diambil" && activityAgeDays(r) < 7).length;
+  const terimaCount = records.filter(r => r.status === "Diambil").length;
+  const lamaCount = records.filter(r => r.status !== "Diambil" && activityAgeDays(r) >= 7).length;
+  $("itemCountMasuk").textContent = masukCount; $("itemCountTerima").textContent = terimaCount; $("itemCountLama").textContent = lamaCount;
+  document.querySelectorAll("[data-item-filter]").forEach(btn => { const active = btn.dataset.itemFilter === activeItemFilter; btn.classList.toggle("active", active); btn.setAttribute("aria-selected", String(active)); });
+  const hints = {masuk:"Barang yang baru dicatat dan masih tersimpan kurang dari 7 hari.",terima:"Barang yang sudah diterima atau diserahkan kepada pemilik.",lama:"Barang yang masih tersimpan selama 7 hari atau lebih. Perlu perhatian petugas."};
+  $("itemCategoryHint").textContent = hints[activeItemFilter];
   const data = filtered();
   $("itemsBody").innerHTML = data.map(r => { const personLabel = r.type === "Tertinggal" ? "Temuan" : "Atas nama"; const personValue = r.type === "Tertinggal" ? (r.ownerName || "Barang temuan") : (r.ownerName || "Belum diisi"); return `<tr><td><div class="table-item">${itemImage(r)}<div><b>${safe(r.name)}</b><small>${safe(r.code || "")}</small><small class="item-owner"><strong>${personLabel}:</strong> ${safe(personValue)}</small></div></div></td><td><div class="type-tag"><b>${safe(r.type)}</b>${safe(r.category)}</div></td><td>${fmtDate(r.createdAt)}</td><td>${safe(r.officerName || "-")}</td><td><span class="status ${r.status === "Diambil" ? "done" : "pending"}">${r.status === "Diambil" ? "Sudah diambil" : "Disimpan"}</span></td><td><button class="action-btn" data-detail="${safe(r.id)}">Detail</button></td></tr>`; }).join("");
   $("emptyItems").classList.toggle("hidden", data.length !== 0); if (!data.length) $("itemsBody").innerHTML = "";
   $("itemsBody").querySelectorAll("[data-detail]").forEach(b => b.addEventListener("click", () => showDetail(b.dataset.detail)));
 }
+document.querySelectorAll("[data-item-filter]").forEach(btn => btn.addEventListener("click", () => { activeItemFilter = btn.dataset.itemFilter; renderTable(); }));
 ["searchInput", "typeFilter", "categoryFilter", "statusFilter"].forEach(id => $(id).addEventListener(id === "searchInput" ? "input" : "change", renderTable));
 function goPage(page) {
   for (const id of ["dashboard", "items", "activity"]) $(id + "Page").classList.toggle("hidden", page !== id);
@@ -333,6 +405,8 @@ document.querySelectorAll(".nav-link").forEach(b => b.addEventListener("click", 
 document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
 function resetItemForm() {
   editingId = null; editingPhotoUrl = "";
+  ["itemType","itemCategory","itemName","ownerName","itemLocation","itemDescription","itemNotes","itemPhoto"].forEach(id => $(id).closest("label")?.classList.remove("hidden"));
+  $("limitedEditNotice")?.classList.add("hidden");
   $("itemForm").reset(); $("itemPhotoPreview").replaceChildren(); $("itemPhotoPreview").classList.add("hidden");
   $("itemDialogTitle").textContent = "Catat barang baru"; $("itemError").textContent = "";
   $("itemPhoto").required = false;
@@ -343,6 +417,7 @@ function makeCode() { const d = new Date(), date = [d.getFullYear(), String(d.ge
 
 $("itemForm").addEventListener("submit", async e => {
   e.preventDefault(); const btn = $("saveItemBtn"); $("itemError").textContent = "";
+  if (editingId && !currentUser) return showAccessDenied("menyimpan perubahan");
   const data = { type:$("itemType").value, category:$("itemCategory").value, name:$("itemName").value.trim(), ownerName:$("ownerName").value.trim(), location:$("itemLocation").value.trim(), description:$("itemDescription").value.trim(), notes:$("itemNotes").value.trim() };
   if (!data.category) { $("itemError").textContent = "Pilih kategori barang."; return; }
   try {
@@ -356,8 +431,11 @@ $("itemForm").addEventListener("submit", async e => {
     }
     if (editingId) {
       const old = records.find(r => r.id === editingId);
-      await updateDoc(doc(db, "items", editingId), { ...data, ...photoData, updatedAt:serverTimestamp(), updatedBy:currentUser.uid });
-      await logActivity("EDIT", { ...old, ...data }, "Data barang diperbarui");
+      const updateData = isSuperAdmin()
+        ? { ...data, ...photoData, updatedAt:serverTimestamp(), updatedBy:currentUser.uid }
+        : { type:data.type, notes:data.notes, updatedAt:serverTimestamp(), updatedBy:currentUser.uid };
+      await updateDoc(doc(db, "items", editingId), updateData);
+      await logActivity("EDIT", { ...old, ...updateData }, isSuperAdmin() ? "Data barang diperbarui oleh Super Admin" : "Jenis pencatatan dan keterangan tambahan diperbarui");
     } else {
       const item = { ...data, ...photoData, code:makeCode(), status:"Disimpan", createdAt:serverTimestamp(), updatedAt:serverTimestamp(), officerUid:currentUser.uid, officerName:displayName(), receiverName:"", handoverAt:null, createdBy:currentUser.uid };
       const ref = await addDoc(collection(db, "items"), item);
@@ -373,11 +451,13 @@ function showDetail(id) {
   $("detailTitle").textContent = r.name;
   $("detailContent").innerHTML = `<div class="detail-grid"><div class="detail-cell"><small>Kode pencatatan</small><b>${safe(r.code)}</b></div><div class="detail-cell"><small>Status</small><b>${r.status === "Diambil" ? "Sudah diambil" : "Belum diambil"}</b></div><div class="detail-cell"><small>Jenis</small><b>${safe(r.type)}</b></div><div class="detail-cell"><small>Kategori</small><b>${safe(r.category)}</b></div><div class="detail-cell"><small>Tanggal masuk</small><b>${fmtDate(r.createdAt)}</b></div><div class="detail-cell"><small>Petugas</small><b>${safe(r.officerName || "-")}</b></div><div class="detail-cell"><small>Atas nama / pemilik barang</small><b>${safe(r.ownerName || "-")}</b></div><div class="detail-cell"><small>Lokasi</small><b>${safe(r.location || "-")}</b></div><div class="detail-cell"><small>Warna / ciri-ciri</small><b>${safe(r.description || "-")}</b></div>${r.status === "Diambil" ? `<div class="detail-cell"><small>Diambil oleh</small><b>${safe(r.receiverName || "-")}</b></div><div class="detail-cell"><small>Waktu penyerahan</small><b>${fmtDate(r.handoverAt)}</b></div>` : ""}</div><div class="detail-photos">${photoMarkup(r.photoUrl, "Foto barang saat dicatat")}${photoMarkup(r.handoverPhotoUrl, "Foto bukti saat diambil")}</div><p class="detail-notes">${safe(r.notes || "Tidak ada keterangan tambahan.")}</p>${r.handoverNotes ? `<p class="detail-notes"><b>Catatan penyerahan:</b> ${safe(r.handoverNotes)}</p>` : ""}`;
   const actions = $("detailActions");
-  actions.innerHTML = `<button class="btn secondary" id="closeDetail">Tutup</button><button class="btn danger" id="deleteItem">Hapus data</button>${r.status !== "Diambil" ? `<button class="btn secondary" id="editItem">Edit data</button><button class="btn primary" id="handoverItem">Tandai diambil</button>` : ""}`;
+  const superAdmin = isSuperAdmin();
+  actions.innerHTML = `<button class="btn secondary" id="closeDetail">Tutup</button><button class="btn ${superAdmin ? "danger" : "access-locked"}" id="deleteItem" type="button" ${superAdmin ? "" : 'aria-disabled="true"'}>Hapus data${superAdmin ? "" : " · Terkunci"}</button>${r.status !== "Diambil" ? `<button class="btn secondary" id="editItem">Edit data</button><button class="btn primary" id="handoverItem">Tandai diambil</button>` : ""}`;
   $("closeDetail").onclick = () => closeDialog("detailDialog");
   $("deleteItem").onclick = async () => {
+    if (!isSuperAdmin()) return showAccessDenied("menghapus data barang");
     if (!confirm(`Hapus catatan ${r.code} - ${r.name}? Tindakan ini tidak dapat dibatalkan.`)) return;
-    try { await deleteDoc(doc(db, "items", r.id)); await logActivity("HAPUS", r, "Catatan dihapus oleh admin"); closeDialog("detailDialog"); toast("Data barang dihapus."); }
+    try { await deleteDoc(doc(db, "items", r.id)); await logActivity("HAPUS", r, "Catatan dihapus oleh Super Admin"); closeDialog("detailDialog"); toast("Data barang dihapus."); }
     catch (err) { console.error(err); toast("Gagal menghapus. Periksa Firestore Rules."); }
   };
   if (r.status !== "Diambil") {
@@ -387,11 +467,16 @@ function showDetail(id) {
   openDialog("detailDialog");
 }
 function editItem(r) {
-  editingId = r.id; editingPhotoUrl = r.photoUrl || ""; $("itemDialogTitle").textContent = "Edit data barang";
+  if (!currentUser) return showAccessDenied("mengedit data barang");
+  editingId = r.id; editingPhotoUrl = r.photoUrl || ""; $("itemDialogTitle").textContent = isSuperAdmin() ? "Edit data barang" : "Edit data terbatas";
   $("itemForm").reset(); $("itemPhoto").required = false;
   for (const [id,key] of [["itemType","type"],["itemCategory","category"],["itemName","name"],["ownerName","ownerName"],["itemLocation","location"],["itemDescription","description"],["itemNotes","notes"]]) $(id).value = r[key] || "";
+  const limited = !isSuperAdmin();
+  const fields = ["itemType","itemCategory","itemName","ownerName","itemLocation","itemDescription","itemNotes","itemPhoto"];
+  fields.forEach(id => { const el = $(id); const label = el.closest("label"); if (label) label.classList.toggle("hidden", limited && !["itemType","itemNotes"].includes(id)); });
+  $("limitedEditNotice")?.classList.toggle("hidden", !limited);
   const preview = $("itemPhotoPreview"); preview.replaceChildren();
-  if (editingPhotoUrl) {
+  if (!limited && editingPhotoUrl) {
     const img = document.createElement("img"); img.src = editingPhotoUrl; img.alt = "Foto barang saat ini"; preview.append(img);
     const caption = document.createElement("span"); caption.textContent = "Foto saat ini — pilih foto baru untuk mengganti"; preview.append(caption); preview.classList.remove("hidden");
   } else preview.classList.add("hidden");

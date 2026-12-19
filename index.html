@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#101d32"><meta name="description" content="PARKIR BANJAR — sistem pencatatan barang titipan dan tertinggal."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>PARKIR BANJAR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5.17">
+  <link rel="stylesheet" href="style.css?v=5.20">
 </head>
 <body>
   <div id="authLoading" class="auth-loading" role="status" aria-live="polite"><div class="auth-loading-card"><div class="brand-mark"><img src="icon-192.png" alt="KAI Services Stasiun Banjar"></div><b>Memeriksa sesi login...</b><small>Mohon tunggu sebentar</small><span class="loading-spinner"></span></div></div>
@@ -51,6 +51,14 @@
 
       <section id="itemsPage" class="page hidden">
         <div class="section-head items-head"><div><h3>Data barang</h3><p class="muted">Kelola barang titipan dan barang tertinggal.</p></div><button id="addBtn" class="btn primary">＋ Catat Barang</button></div>
+        <div class="items-category-wrap">
+          <div class="activity-filters items-category-filters" role="tablist" aria-label="Kategori data barang">
+            <button type="button" class="activity-filter active" data-item-filter="masuk"><span class="filter-dot masuk-dot"></span><span>Masuk</span><b id="itemCountMasuk">0</b></button>
+            <button type="button" class="activity-filter" data-item-filter="terima"><span class="filter-dot terima-dot"></span><span>Terima</span><b id="itemCountTerima">0</b></button>
+            <button type="button" class="activity-filter" data-item-filter="lama"><span class="filter-dot lama-dot"></span><span>Lebih 7 hari</span><b id="itemCountLama">0</b></button>
+          </div>
+          <p id="itemCategoryHint" class="activity-category-hint">Barang baru yang masih tersimpan.</p>
+        </div>
         <div class="filters panel">
           <div class="searchbox"><span>⌕</span><input id="searchInput" placeholder="Cari nama barang, atas nama, kode, ciri-ciri..."></div>
           <select id="typeFilter"><option value="">Semua jenis</option><option value="Titipan">Barang titipan</option><option value="Tertinggal">Barang tertinggal</option></select>
@@ -64,7 +72,13 @@
         </div>
       </section>
       <section id="activityPage" class="page hidden">
-        <div class="section-head"><div><h3>Riwayat aktivitas</h3><p class="muted">Catatan tindakan seluruh Admin secara real-time.</p></div></div>
+        <div class="section-head"><div><h3>Riwayat aktivitas</h3><p class="muted">Aktivitas tersusun berdasarkan jenis dan masa penyimpanan barang.</p></div></div>
+        <div class="activity-filters" role="tablist" aria-label="Kategori riwayat">
+          <button type="button" class="activity-filter active" data-activity-filter="masuk"><span class="filter-dot masuk-dot"></span><span>Masuk</span><b id="activityCountMasuk">0</b></button>
+          <button type="button" class="activity-filter" data-activity-filter="terima"><span class="filter-dot terima-dot"></span><span>Terima</span><b id="activityCountTerima">0</b></button>
+          <button type="button" class="activity-filter" data-activity-filter="lama"><span class="filter-dot lama-dot"></span><span>Lebih 7 hari</span><b id="activityCountLama">0</b></button>
+        </div>
+        <p id="activityCategoryHint" class="activity-category-hint">Barang yang baru dicatat masuk.</p>
         <div id="activityManage" class="activity-manage panel hidden">
           <div class="activity-manage-head"><label class="select-all-label"><input id="activitySelectAll" type="checkbox"> Pilih semua aktivitas</label><span id="activitySelectedCount" class="muted small-text">0 dipilih</span></div>
           <div class="activity-manage-actions"><button id="deleteSelectedActivities" class="btn danger" type="button" disabled>Hapus terpilih</button><button id="deleteAllActivities" class="btn danger-outline" type="button">Hapus semua aktivitas</button></div>
@@ -79,6 +93,7 @@
   <dialog id="itemDialog" class="dialog">
     <form id="itemForm" method="dialog">
       <div class="dialog-head"><div><p class="eyebrow">FORMULIR BARANG</p><h3 id="itemDialogTitle">Catat barang baru</h3></div><button type="button" class="icon-btn" data-close="itemDialog">×</button></div>
+      <div id="limitedEditNotice" class="limited-edit-notice hidden">Akses edit petugas: hanya <b>Jenis pencatatan</b> dan <b>Keterangan tambahan</b> yang dapat diubah. Data identitas, foto, lokasi, kategori, dan ciri-ciri tetap terlindungi.</div>
       <div class="form-grid">
         <label>Jenis pencatatan<select id="itemType" required><option value="Tertinggal">Barang tertinggal</option><option value="Titipan">Barang titipan</option></select></label>
         <label>Kategori barang<select id="itemCategory" required><option value="">Pilih kategori</option><option>Helm</option><option>Tas</option><option>Koper</option><option>Kunci</option><option>Dompet</option><option>HP</option><option>Dokumen</option><option>Lainnya</option></select></label>
@@ -108,6 +123,13 @@
       <div class="dialog-actions"><button type="button" class="btn secondary" data-close="handoverDialog">Batal</button><button type="submit" class="btn primary">Konfirmasi diambil</button></div><p id="handoverError" class="form-error"></p>
     </form>
   </dialog>
+  <dialog id="accessDeniedDialog" class="access-denied-dialog">
+    <div class="access-denied-icon" aria-hidden="true">!</div>
+    <p class="access-denied-kicker">AKSES DIBATASI</p>
+    <h3>HIHUU TIDAK BISA</h3>
+    <p id="accessDeniedMessage">Maaf, fitur ini hanya dapat dilakukan oleh Super Admin PARKIR BANJAR.</p>
+    <div class="access-denied-footer"><span>🔒  Hak akses terlindungi</span><button type="button" class="btn primary" id="closeAccessDenied">Saya mengerti</button></div>
+  </dialog>
   <div id="toast" class="toast"></div>
   
 <script>
@@ -115,5 +137,8 @@
  const init=()=>{document.querySelectorAll('select').forEach(s=>{if(s.dataset.customized==='1')return;s.dataset.customized='1';const w=document.createElement('div');w.className='pb-select-wrap';s.parentNode.insertBefore(w,s);w.appendChild(s);s.classList.add('pb-native-select');const t=document.createElement('button');t.type='button';t.className='pb-select-trigger';t.setAttribute('aria-haspopup','listbox');t.setAttribute('aria-expanded','false');const v=document.createElement('span');v.className='pb-select-value';const a=document.createElement('span');a.className='pb-select-arrow';a.textContent='⌄';t.append(v,a);const m=document.createElement('div');m.className='pb-select-menu';m.setAttribute('role','listbox');m.hidden=true;const refresh=()=>{const o=s.options[s.selectedIndex];v.textContent=o?o.textContent:'Pilih...';m.querySelectorAll('.pb-select-option').forEach((b,i)=>{const yes=s.options[i]===o;b.classList.toggle('selected',yes);b.setAttribute('aria-selected',yes?'true':'false');b.querySelector('.pb-select-check').textContent=yes?'✓':''})};[...s.options].forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='pb-select-option';b.setAttribute('role','option');const tx=document.createElement('span');tx.textContent=o.textContent;const ck=document.createElement('span');ck.className='pb-select-check';b.append(tx,ck);b.addEventListener('click',()=>{s.selectedIndex=i;s.dispatchEvent(new Event('change',{bubbles:true}));refresh();m.hidden=true;t.setAttribute('aria-expanded','false');w.classList.remove('is-open')});m.appendChild(b)});t.addEventListener('click',()=>{const open=m.hidden;document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'));document.querySelectorAll('.pb-select-trigger').forEach(x=>x.setAttribute('aria-expanded','false'));m.hidden=!open;t.setAttribute('aria-expanded',String(open));w.classList.toggle('is-open',open);if(open)refresh()});s.addEventListener('change',refresh);w.append(t,m);refresh()});document.addEventListener('click',e=>{if(e.target.closest('.pb-select-wrap'))return;document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'));document.querySelectorAll('.pb-select-trigger').forEach(x=>x.setAttribute('aria-expanded','false'))});document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.pb-select-menu').forEach(x=>x.hidden=true);document.querySelectorAll('.pb-select-wrap').forEach(x=>x.classList.remove('is-open'))}})};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
-<script type="module" src="app.js?v=5.13"></script>
+<script>
+(() => { const d=document.getElementById('accessDeniedDialog'); const b=document.getElementById('closeAccessDenied'); if(b&&d)b.addEventListener('click',()=>d.close()); if(d)d.addEventListener('click',e=>{if(e.target===d)d.close()}); })();
+</script>
+<script type="module" src="app.js?v=5.20"></script>
 </body></html>
